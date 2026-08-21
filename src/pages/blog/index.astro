@@ -1,0 +1,151 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PostCard from '@/components/PostCard.astro';
+import { getCollection } from 'astro:content';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
+
+// 标签筛选
+const url = new URL(Astro.url);
+const activeTag = url.searchParams.get('tag') ?? '';
+const filtered = activeTag ? posts.filter((p) => p.data.tags.includes(activeTag)) : posts;
+
+// 分页：每页 6 篇
+const PER_PAGE = 6;
+const currentPage = Math.max(1, Number(url.searchParams.get('page')) || 1);
+const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+const pagePosts = filtered.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE);
+
+function pageUrl(page: number, tag: string): string {
+  const params = new URLSearchParams();
+  if (tag) params.set('tag', tag);
+  if (page > 1) params.set('page', String(page));
+  const qs = params.toString();
+  return `/new-blog/blog/${qs ? `?${qs}` : ''}`;
+}
+---
+
+<BaseLayout
+  title="全部文章"
+  description="卡卡罗特AI 的全部技术文章：大模型、Prompt、AI 编程、自动化、AIGC。"
+>
+  <section class="container" style="padding-top: 3rem">
+    <header class="list-header reveal">
+      <h1 class="list-title">全部文章</h1>
+      <p class="list-sub">
+        {activeTag ? `「${activeTag}」相关文章 · ${filtered.length} 篇` : `共 ${filtered.length} 篇文章，持续更新中`}
+      </p>
+    </header>
+
+    <!-- 标签筛选 -->
+    <nav class="tag-filter reveal" style="transition-delay:.08s" aria-label="标签筛选">
+      <a href="/new-blog/blog/" class={`tag ${!activeTag ? 'is-active' : ''}`}>全部</a>
+      {
+        allTags.map((tag) => (
+          <a
+            href={`/new-blog/blog/?tag=${encodeURIComponent(tag)}`}
+            class={`tag ${activeTag === tag ? 'is-active' : ''}`}
+          >
+            {tag}
+          </a>
+        ))
+      }
+    </nav>
+
+    <!-- 文章列表 -->
+    {
+      pagePosts.length > 0 ? (
+        <div class="post-grid" style="margin-top:1.8rem">
+          {pagePosts.map((post, i) => <PostCard post={post} index={i} />)}
+        </div>
+      ) : (
+        <div class="empty reveal">
+          <p>这个标签下还没有文章，敬请期待～</p>
+          <a href="/new-blog/blog/" class="btn btn-primary">回到全部文章</a>
+        </div>
+      )
+    }
+
+    <!-- 分页 -->
+    {
+      totalPages > 1 && (
+        <nav class="pagination reveal" aria-label="分页">
+          {
+            Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+              <a
+                href={pageUrl(p, activeTag)}
+                class={`page-link ${p === currentPage ? 'current' : ''}`}
+                aria-current={p === currentPage ? 'page' : undefined}
+              >
+                {p}
+              </a>
+            ))
+          }
+        </nav>
+      )
+    }
+  </section>
+</BaseLayout>
+
+<style>
+  .list-header {
+    text-align: center;
+    margin-bottom: 1.8rem;
+  }
+  .list-title {
+    font-family: var(--font-serif);
+    font-size: clamp(1.9rem, 5vw, 2.6rem);
+    font-weight: 800;
+    margin: 0 0 0.6rem;
+    position: relative;
+    display: inline-block;
+  }
+  .list-title::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -10px;
+    transform: translateX(-50%);
+    width: 46px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--red);
+  }
+  .list-sub {
+    color: var(--ink-soft);
+    margin: 1.1rem 0 0;
+  }
+  .tag-filter {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.55rem;
+  }
+  .tag.is-active {
+    color: #fff;
+    background: var(--red);
+    border-color: var(--red);
+  }
+  .post-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.3rem;
+  }
+  .empty {
+    text-align: center;
+    padding: 4rem 0;
+    color: var(--ink-soft);
+  }
+  .empty p {
+    margin-bottom: 1.5rem;
+  }
+
+  @media (max-width: 640px) {
+    .post-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

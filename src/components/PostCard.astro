@@ -1,0 +1,41 @@
+---
+import { formatDate, readingTime } from '@/lib/utils';
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  post: CollectionEntry<'blog'>;
+  index?: number;
+}
+
+const { post, index = 0 } = Astro.props;
+const { id, data } = post;
+const minutes = readingTime(post.body ?? '');
+---
+
+<article class="card post-card reveal" style={`transition-delay: ${(index % 3) * 90}ms;`}>
+  <div class="card-meta">
+    <time datetime={data.pubDate.toISOString()}>{formatDate(data.pubDate)}</time>
+    <span class="dot"></span>
+    <span>约 {minutes} 分钟</span>
+  </div>
+
+  <h2 class="card-title">
+    <a href={`/new-blog/blog/${id}/`}>{data.title}</a>
+  </h2>
+
+  <p class="card-desc">{data.description}</p>
+
+  <div class="card-foot">
+    <div class="card-tags">
+      {data.tags.slice(0, 3).map((tag) => (
+        <span class="tag">{tag}</span>
+      ))}
+    </div>
+    <a href={`/new-blog/blog/${id}/`} class="card-arrow" aria-label={`阅读：${data.title}`}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="5" y1="12" x2="19" y2="12" />
+        <polyline points="12 5 19 12 12 19" />
+      </svg>
+    </a>
+  </div>
+</article>

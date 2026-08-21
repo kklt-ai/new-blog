@@ -1,0 +1,84 @@
+---
+import { ViewTransitions } from 'astro:transitions';
+import Header from '@/components/Header.astro';
+import Footer from '@/components/Footer.astro';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+}
+
+const {
+  title = '卡卡罗特AI · 持续分享通俗易懂的硬核AI教程',
+  description = '持续分享通俗易懂的硬核AI教程～大模型、AI 编程、自动化、AIGC，从入门到实战。',
+  image = '/new-blog/avatar.jpg',
+} = Astro.props;
+
+const siteTitle = '卡卡罗特AI';
+const fullTitle = title === siteTitle ? siteTitle : `${title} · ${siteTitle}`;
+---
+
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="description" content={description} />
+    <meta name="author" content="卡卡罗特AI" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={'https://kklt-ai.github.io' + image} />
+    <meta property="og:site_name" content={siteTitle} />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+
+    <link rel="icon" type="image/svg+xml" href="/new-blog/favicon.svg" />
+    <link rel="apple-touch-icon" href="/new-blog/avatar.jpg" />
+
+    <title>{fullTitle}</title>
+    <ViewTransitions />
+
+    <!-- 主题初始化：防闪烁 -->
+    <script is:inline>
+      (function () {
+        var stored = localStorage.getItem('theme');
+        var dark = stored
+          ? stored === 'dark'
+          : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <Header />
+    <main>
+      <slot />
+    </main>
+    <Footer />
+
+    <!-- 滚动显现 -->
+    <script>
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { threshold: 0.12 }
+      );
+      document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+    </script>
+  </body>
+</html>

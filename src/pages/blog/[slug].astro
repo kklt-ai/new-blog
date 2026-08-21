@@ -1,0 +1,169 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getCollection, render } from 'astro:content';
+import { formatDate, formatDateLong, readingTime } from '@/lib/utils';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog', ({ data }) => !data.draft);
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+
+const minutes = readingTime(post.body ?? '');
+
+// 上一篇 / 下一篇（按时间排序）
+const allPosts = (await getCollection('blog', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+const idx = allPosts.findIndex((p) => p.id === post.id);
+const prev = idx < allPosts.length - 1 ? allPosts[idx + 1] : null;
+const next = idx > 0 ? allPosts[idx - 1] : null;
+
+const pageTitle = post.data.title;
+const pageDesc = post.data.description;
+---
+
+<BaseLayout title={pageTitle} description={pageDesc}>
+  <!-- 阅读进度条 -->
+  <div class="progress-bar" id="progress-bar"></div>
+
+  <article class="container article" style="padding-top: 3rem">
+    <header class="article-header reveal">
+      <div class="badge-row">
+        {
+          post.data.tags.map((tag) => (
+            <a href={`/new-blog/blog/?tag=${encodeURIComponent(tag)}`} class="badge">{tag}</a>
+          ))
+        }
+      </div>
+      <h1 class="article-title">{post.data.title}</h1>
+      <div class="article-meta">
+        <time datetime={post.data.pubDate.toISOString()}>{formatDateLong(post.data.pubDate)}</time>
+        <span>·</span>
+        <span>约 {minutes} 分钟读完</span>
+        {
+          post.data.updatedDate && (
+            <>
+              <span>·</span>
+              <span>更新于 {formatDate(post.data.updatedDate)}</span>
+            </>
+          )
+        }
+      </div>
+    </header>
+
+    <div class="prose reveal" style="transition-delay:.1s">
+      <Content />
+    </div>
+
+    <!-- 底部标签 -->
+    <div class="article-tags reveal">
+      {
+        post.data.tags.map((tag) => (
+          <a href={`/new-blog/blog/?tag=${encodeURIComponent(tag)}`} class="tag">{tag}</a>
+        ))
+      }
+    </div>
+
+    <!-- 上一篇 / 下一篇 -->
+    <nav class="post-nav reveal" aria-label="上一篇/下一篇">
+      {
+        prev ? (
+          <a href={`/new-blog/blog/${prev.id}/`} class="post-nav-card prev">
+            <span class="post-nav-label">← 上一篇</span>
+            <span class="post-nav-title">{prev.data.title}</span>
+          </a>
+        ) : <span class="post-nav-card placeholder"></span>
+      }
+      {
+        next ? (
+          <a href={`/new-blog/blog/${next.id}/`} class="post-nav-card next">
+            <span class="post-nav-label">下一篇 →</span>
+            <span class="post-nav-title">{next.data.title}</span>
+          </a>
+        ) : <span class="post-nav-card placeholder"></span>
+      }
+    </nav>
+  </article>
+</BaseLayout>
+
+<style>
+  .article {
+    max-width: 44rem;
+  }
+  .article-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 2.6rem;
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--line);
+  }
+  .post-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-top: 2.4rem;
+  }
+  .post-nav-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1.1rem 1.3rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--bg-card);
+    transition: all 0.3s var(--ease-out);
+  }
+  .post-nav-card:hover {
+    border-color: var(--red);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+  }
+  .post-nav-card.next {
+    text-align: right;
+    align-items: flex-end;
+  }
+  .post-nav-label {
+    font-size: 0.8rem;
+    color: var(--ink-faint);
+  }
+  .post-nav-title {
+    font-weight: 700;
+    font-size: 0.98rem;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .post-nav-card:hover .post-nav-title {
+    color: var(--red);
+  }
+  .post-nav-card.placeholder {
+    visibility: hidden;
+  }
+
+  @media (max-width: 640px) {
+    .post-nav {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  // 阅读进度条
+  const bar = document.getElementById('progress-bar');
+  function update() {
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+    bar.style.width = pct + '%';
+  }
+  window.addEventListener('scroll', update, { passive: true });
+  update();
+</script>

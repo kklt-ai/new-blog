@@ -1,0 +1,184 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PostCard from '@/components/PostCard.astro';
+import { getCollection } from 'astro:content';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+const recent = posts.slice(0, 4);
+const tags = [...new Set(posts.flatMap((p) => p.data.tags))];
+
+// 名称逐字拆分为动画
+const nameChars = '卡卡罗特AI'.split('');
+---
+
+<BaseLayout>
+  <!-- 首屏 Hero -->
+  <section class="hero">
+    <div class="container hero-inner">
+      <div class="avatar-wrap reveal">
+        <div class="avatar-ring"></div>
+        <img src="/new-blog/avatar.jpg" alt="卡卡罗特AI 头像" class="avatar" width="138" height="138" />
+      </div>
+
+      <div class="hero-text">
+        <h1 class="hero-name" aria-label="卡卡罗特AI">
+          {
+            nameChars.map((ch, i) => (
+              <span class="char" style={`animation-delay: ${0.15 + i * 0.08}s`} aria-hidden="true">
+                {ch}
+              </span>
+            ))
+          }
+        </h1>
+        <p class="hero-desc reveal" style="transition-delay: .5s">
+          我是 <strong style="color:var(--red)">卡卡罗特AI</strong>，专注分享通俗易懂的硬核 AI 教程。
+          大模型、Prompt、AI 编程、自动化、AIGC，用最直白的方式讲清楚每一个知识点。
+        </p>
+
+        <div class="type-line reveal" style="transition-delay: .6s" aria-hidden="true">
+          <span id="type-text"></span><span class="type-cursor"></span>
+        </div>
+
+        <div class="btn-row reveal" style="transition-delay: .7s">
+          <a href="/new-blog/blog/" class="btn btn-primary">阅读文章
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </a>
+          <a href="/new-blog/about/" class="btn btn-ghost">关于我</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 最新文章 -->
+  <section class="container" style="margin-top: .5rem">
+    <div class="section-head reveal">
+      <h2 class="section-title">最新文章</h2>
+      <a href="/new-blog/blog/" class="section-more">查看全部 →</a>
+    </div>
+
+    <div class="post-grid">
+      {recent.map((post, i) => <PostCard post={post} index={i} />)}
+    </div>
+  </section>
+
+  <!-- 热门标签 -->
+  <section class="container" style="margin-top: 3.4rem">
+    <div class="section-head reveal">
+      <h2 class="section-title">热门标签</h2>
+    </div>
+    <div class="tag-cloud reveal" style="transition-delay:.1s">
+      {tags.map((tag) => (
+        <a href={`/new-blog/blog/?tag=${encodeURIComponent(tag)}`} class="badge">{tag}</a>
+      ))}
+    </div>
+  </section>
+
+  <!-- 一句话横幅 -->
+  <section class="container" style="margin-top: 3.4rem">
+    <div class="banner reveal">
+      <p class="banner-text">把复杂的 AI 讲简单，让每个人都能用上 AI。</p>
+      <a href="/new-blog/blog/" class="banner-link">开始学习 →
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </a>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .btn-row {
+    display: flex;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    margin-bottom: 1.4rem;
+  }
+  .section-head .section-title {
+    margin: 0;
+  }
+  .post-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.3rem;
+  }
+  .tag-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+  }
+  .banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.2rem;
+    flex-wrap: wrap;
+    padding: 1.7rem 2.2rem;
+    border-radius: var(--radius);
+    background: linear-gradient(120deg, var(--red) 0%, #e2605a 55%, #e07a62 100%);
+    color: #fff;
+    box-shadow: 0 12px 36px var(--red-glow);
+    transition: transform 0.4s var(--ease-spring);
+  }
+  .banner:hover {
+    transform: translateY(-3px) scale(1.005);
+  }
+  .banner-text {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .banner-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 700;
+    font-size: 0.95rem;
+    padding: 0.55rem 1.2rem;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    transition: all 0.3s var(--ease-out);
+  }
+  .banner-link:hover {
+    background: #fff;
+    color: var(--red);
+    transform: translateY(-2px);
+  }
+
+  @media (max-width: 640px) {
+    .post-grid {
+      grid-template-columns: 1fr;
+    }
+    .banner {
+      padding: 1.4rem 1.4rem;
+    }
+  }
+</style>
+
+<script>
+  // 打字机效果
+  const el = document.getElementById('type-text');
+  if (el) {
+    const words = ['持续分享通俗易懂的硬核 AI 教程～', '大模型 · Prompt · AI 编程', '从入门到实战，一起玩转 AI'];
+    let wi = 0, ci = 0, deleting = false;
+
+    function tick() {
+      const word = words[wi];
+      el.textContent = word.slice(0, ci);
+      if (!deleting) {
+        if (ci < word.length) { ci++; setTimeout(tick, 130); }
+        else { deleting = true; setTimeout(tick, 1600); }
+      } else {
+        if (ci > 0) { ci--; setTimeout(tick, 55); }
+        else { deleting = false; wi = (wi + 1) % words.length; setTimeout(tick, 350); }
+      }
+    }
+    setTimeout(tick, 800);
+  }
+</script>
