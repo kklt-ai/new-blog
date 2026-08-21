@@ -1,31 +1,23 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import PostCard from '@/components/PostCard.astro';
 import { getCollection } from 'astro:content';
+import { formatDate, readingTime } from '@/lib/utils';
 
 const posts = (await getCollection('blog', ({ data }) => !data.draft))
   .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 
 const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
 
-// 标签筛选
-const url = new URL(Astro.url);
-const activeTag = url.searchParams.get('tag') ?? '';
-const filtered = activeTag ? posts.filter((p) => p.data.tags.includes(activeTag)) : posts;
-
-// 分页：每页 6 篇
-const PER_PAGE = 6;
-const currentPage = Math.max(1, Number(url.searchParams.get('page')) || 1);
-const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
-const pagePosts = filtered.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE);
-
-function pageUrl(page: number, tag: string): string {
-  const params = new URLSearchParams();
-  if (tag) params.set('tag', tag);
-  if (page > 1) params.set('page', String(page));
-  const qs = params.toString();
-  return `/new-blog/blog/${qs ? `?${qs}` : ''}`;
-}
+// 预计算每篇文章的展示数据（避免客户端重复计算）
+const postData = posts.map((p) => ({
+  id: p.id,
+  title: p.data.title,
+  desc: p.data.description,
+  date: formatDate(p.data.pubDate),
+  iso: p.data.pubDate.toISOString(),
+  minutes: readingTime(p.body ?? ''),
+  tags: p.data.tags,
+}));
 ---
 
 <BaseLayout
@@ -35,58 +27,57 @@ function pageUrl(page: number, tag: string): string {
   <section class="container" style="padding-top: 3rem">
     <header class="list-header reveal">
       <h1 class="list-title">全部文章</h1>
-      <p class="list-sub">
-        {activeTag ? `「${activeTag}」相关文章 · ${filtered.length} 篇` : `共 ${filtered.length} 篇文章，持续更新中`}
-      </p>
+      <p class="list-sub" id="list-count">共 {posts.length} 篇文章，持续更新中</p>
     </header>
 
     <!-- 标签筛选 -->
     <nav class="tag-filter reveal" style="transition-delay:.08s" aria-label="标签筛选">
-      <a href="/new-blog/blog/" class={`tag ${!activeTag ? 'is-active' : ''}`}>全部</a>
+      <button type="button" class="tag tag-btn is-active" data-tag="">全部</button>
       {
         allTags.map((tag) => (
-          <a
-            href={`/new-blog/blog/?tag=${encodeURIComponent(tag)}`}
-            class={`tag ${activeTag === tag ? 'is-active' : ''}`}
-          >
-            {tag}
-          </a>
+          <button type="button" class="tag tag-btn" data-tag={tag}>{tag}</button>
         ))
       }
     </nav>
 
     <!-- 文章列表 -->
-    {
-      pagePosts.length > 0 ? (
-        <div class="post-grid" style="margin-top:1.8rem">
-          {pagePosts.map((post, i) => <PostCard post={post} index={i} />)}
-        </div>
-      ) : (
-        <div class="empty reveal">
-          <p>这个标签下还没有文章，敬请期待～</p>
-          <a href="/new-blog/blog/" class="btn btn-primary">回到全部文章</a>
-        </div>
-      )
-    }
-
-    <!-- 分页 -->
-    {
-      totalPages > 1 && (
-        <nav class="pagination reveal" aria-label="分页">
-          {
-            Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-              <a
-                href={pageUrl(p, activeTag)}
-                class={`page-link ${p === currentPage ? 'current' : ''}`}
-                aria-current={p === currentPage ? 'page' : undefined}
-              >
-                {p}
+    <div class="post-grid" id="post-grid" style="margin-top:1.8rem">
+      {
+        postData.map((post, i) => (
+          <article
+            class="card reveal"
+            style={`transition-delay: ${(i % 3) * 90}ms`}
+            data-tags={post.tags.join(',')}
+          >
+            <div class="card-meta">
+              <time datetime={post.iso}>{post.date}</time>
+              <span class="dot"></span>
+              <span>约 {post.minutes} 分钟</span>
+            </div>
+            <h2 class="card-title">
+              <a href={`/new-blog/blog/${post.id}/`}>{post.title}</a>
+            </h2>
+            <p class="card-desc">{post.desc}</p>
+            <div class="card-foot">
+              <div class="card-tags">
+                {post.tags.slice(0, 3).map((tag) => <span class="tag">{tag}</span>)}
+              </div>
+              <a href={`/new-blog/blog/${post.id}/`} class="card-arrow" aria-label={`阅读：${post.title}`}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
               </a>
-            ))
-          }
-        </nav>
-      )
-    }
+            </div>
+          </article>
+        ))
+      }
+    </div>
+
+    <!-- 空状态 -->
+    <div class="empty" id="empty-state" hidden>
+      <p>这个标签下还没有文章，敬请期待～</p>
+    </div>
   </section>
 </BaseLayout>
 
@@ -124,7 +115,13 @@ function pageUrl(page: number, tag: string): string {
     justify-content: center;
     gap: 0.55rem;
   }
-  .tag.is-active {
+  .tag-btn {
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.8rem;
+    transition: all 0.25s var(--ease-out);
+  }
+  .tag-btn.is-active {
     color: #fff;
     background: var(--red);
     border-color: var(--red);
@@ -134,13 +131,14 @@ function pageUrl(page: number, tag: string): string {
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 1.3rem;
   }
+  .post-grid .card {
+    transition: opacity 0.35s var(--ease-out), transform 0.35s var(--ease-spring),
+      box-shadow 0.35s var(--ease-out), border-color 0.35s;
+  }
   .empty {
     text-align: center;
     padding: 4rem 0;
     color: var(--ink-soft);
-  }
-  .empty p {
-    margin-bottom: 1.5rem;
   }
 
   @media (max-width: 640px) {
@@ -149,3 +147,48 @@ function pageUrl(page: number, tag: string): string {
     }
   }
 </style>
+
+<script>
+  const grid = document.getElementById('post-grid');
+  const empty = document.getElementById('empty-state');
+  const count = document.getElementById('list-count');
+  const btns = document.querySelectorAll('.tag-btn');
+  const cards = Array.from(grid.querySelectorAll('.card'));
+
+  function getTagFromUrl() {
+    return new URLSearchParams(window.location.search).get('tag') || '';
+  }
+
+  function applyFilter(tag) {
+    let visible = 0;
+    for (const card of cards) {
+      const tags = card.dataset.tags.split(',');
+      const show = !tag || tags.includes(tag);
+      card.hidden = !show;
+      if (show) visible++;
+    }
+    empty.hidden = visible > 0;
+    const total = cards.length;
+    count.textContent = tag
+      ? `「${tag}」相关文章 · ${visible} 篇`
+      : `共 ${total} 篇文章，持续更新中`;
+    for (const btn of btns) {
+      btn.classList.toggle('is-active', btn.dataset.tag === tag);
+    }
+  }
+
+  for (const btn of btns) {
+    btn.addEventListener('click', () => {
+      const tag = btn.dataset.tag;
+      const url = new URL(window.location.href);
+      if (tag) url.searchParams.set('tag', tag);
+      else url.searchParams.delete('tag');
+      history.pushState({}, '', url);
+      applyFilter(tag);
+    });
+  }
+
+  // 页面加载 / 前进后退时应用 URL 中的筛选
+  window.addEventListener('popstate', () => applyFilter(getTagFromUrl()));
+  applyFilter(getTagFromUrl());
+</script>
